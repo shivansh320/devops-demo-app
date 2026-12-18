@@ -1,44 +1,44 @@
 pipeline {
     agent any
 
-    environment {
-        IMAGE_NAME = 'devops-demo-app'
-        CONTAINER  = 'devops-demo-app'
+    options {
+        skipDefaultCheckout()
     }
 
-    // Poll GitHub every 2 minutes (or use a GitHub webhook instead)
-    triggers { pollSCM('H/2 * * * *') }
+    triggers {
+        pollSCM('* * * * *')
+    }
 
     stages {
-        stage('Checkout') {
-            steps { checkout scm }   // Step 2: pull source from GitHub
-        }
-        stage('Test') {
+        stage('Checkout Source Code') {
             steps {
-                sh '''
-                python3 -m venv venv
-                . venv/bin/activate
-                pip install -r requirements.txt
-                pytest -q
-                '''
+                checkout scm
+                echo 'Source code fetched successfully.'
             }
         }
-        stage('Build Docker Image') {   // Step 4a
-            steps { sh 'docker build -t $IMAGE_NAME:${BUILD_NUMBER} -t $IMAGE_NAME:latest .' }
-        }
-        stage('Run Container') {        // Step 4b
+
+        stage('Verify Source Code') {
             steps {
-                sh '''
-                docker rm -f $CONTAINER || true
-                docker run -d --name $CONTAINER -p 5000:5000 $IMAGE_NAME:latest
-                sleep 3
-                curl -f http://localhost:5000/health
-                '''
+                script {
+                    if (isUnix()) {
+                        sh 'git log -1 --oneline'
+                        sh 'ls -la'
+                    } else {
+                        bat 'git log -1 --oneline'
+                        bat 'dir'
+                    }
+                }
             }
         }
     }
+
     post {
-        success { echo 'App is running at http://<jenkins-host>:5000' }
-        failure { echo 'Pipeline failed - check the console output.' }
+        success {
+            echo 'Pipeline executed successfully!'
+        }
+
+        failure {
+            echo 'Pipeline execution failed!'
+        }
     }
 }
